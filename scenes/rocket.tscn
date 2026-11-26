@@ -1,0 +1,31 @@
+[gd_scene format=3 uid="uid://c0efwkstj80tk"]
+
+[ext_resource type="Script" uid="uid://c53xqn2mwemf2" path="res://scripts/rocket.gd" id="1_3341w"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_slsi8"]
+radius = 0.15
+height = 0.6
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_bsk1r"]
+radius = 0.1
+height = 0.4
+
+[node name="Rocket" type="RigidBody3D" unique_id=1796547785]
+collision_layer = 64
+collision_mask = 524359
+gravity_scale = 0.0
+can_sleep = false
+continuous_cd = true
+contact_monitor = true
+max_contacts_reported = 10
+script = ExtResource("1_3341w")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1421358071]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0)
+shape = SubResource("CapsuleShape3D_slsi8")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=927732544]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0)
+mesh = SubResource("CapsuleMesh_bsk1r")
+
+[connection signal="body_entered" from="." to="." method="_on_body_entered"]

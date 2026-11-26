@@ -304,7 +304,7 @@ _surfaces = [{
 }]
 blend_shape_mode = 0
 
-[node name="PlayerMock" type="RigidBody3D" unique_id=665941970]
+[node name="PlayerMock" type="RigidBody3D" unique_id=665941970 groups=["player_body"]]
 freeze = true
 freeze_mode = 1
 metadata/_edit_group_ = true

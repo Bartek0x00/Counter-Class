@@ -3,20 +3,23 @@ class_name Main
 
 var players: Dictionary = {}
 var objects: Dictionary = {}
-var points: Array[int] = [0 ,0]
+var points:  Dictionary = {}
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
 
-signal set_score(team: int, score: int)
+signal set_score(points: Dictionary)
 
 enum ObjType {
-	BALL = 0
+	BALL = 0,
+	ROCKET
 }
 const REAL_OBJECTS: Array[PackedScene] = [
-	preload("res://scenes/ball.tscn")
+	preload("res://scenes/ball.tscn"),
+	preload("res://scenes/rocket.tscn")
 ]
 const MOCK_OBJECTS: Array[PackedScene] = [
-	preload("res://scenes/mock/ball_mock.tscn")
+	preload("res://scenes/mock/ball_mock.tscn"),
+	preload("res://scenes/mock/rocket_mock.tscn")
 ]
 
 func _ready() -> void:
@@ -35,7 +38,7 @@ func init_server(port: int, max_players: int, is_also_client: bool) -> void:
 	
 	await get_tree().create_timer(0.1).timeout
 	spawn_player(1, true, is_also_client)
-	server_spawn_obj(ObjType.BALL)
+	#server_spawn_obj(ObjType.BALL)
 
 func init_client(addr: String, port: int) -> void:
 	var peer = ENetMultiplayerPeer.new()
@@ -80,8 +83,7 @@ func _physics_process(delta: float) -> void:
 		_sync_timer = 0.0
 		for obj_id in objects.keys():
 			var snapshot = {
-				"p": objects[obj_id].global_position,
-				"q": objects[obj_id].quaternion
+				"t": objects[obj_id].global_transform
 			}
 			rpc("client_sync_obj", obj_id, snapshot)
 
@@ -93,6 +95,7 @@ func spawn_player(peer_id: int, is_local: bool, is_also_client: bool = true) -> 
 	player.name = "Player_%d" % peer_id
 	player.is_local = is_local
 	player.is_also_client = is_also_client
+	player.peer_id = peer_id
 	add_child(player)
 	player.global_position = Vector3(-5, 0, -5)
 	players[peer_id] = player
@@ -101,7 +104,7 @@ func spawn_player(peer_id: int, is_local: bool, is_also_client: bool = true) -> 
 		rpc("client_spawn_obj", objects[id].get_meta("obj_id"), objects[id].get_meta("obj_type"))
 
 @rpc("any_peer", "call_local", "reliable")
-func server_spawn_obj(obj_type: ObjType) -> void:
+func server_spawn_obj(spawner_id: int, obj_type: ObjType, obj_transform: Transform3D = Transform3D.IDENTITY) -> void:
 	if multiplayer.get_unique_id() != 1:
 		return
 	if len(objects) >= 16:
@@ -113,9 +116,11 @@ func server_spawn_obj(obj_type: ObjType) -> void:
 	var obj_id = obj.get_instance_id()
 	obj.name = "Object_%d" % obj_id
 	add_child(obj)
-	obj.global_position = Vector3(0, 0, 0)
+	obj.global_transform.basis = obj_transform.basis
+	obj.global_transform.origin = obj_transform.origin
 	obj.set_meta("obj_type", obj_type)
 	obj.set_meta("obj_id", obj_id)
+	obj.set_meta("spawner_id", spawner_id)
 	objects[obj_id] = obj
 	
 	for id in players.keys():
@@ -133,23 +138,23 @@ func client_spawn_obj(obj_id: int, obj_type: ObjType) -> void:
 	var obj = obj_scene.instantiate()
 	obj.name = "Object_%d" % obj_id
 	add_child(obj)
-	obj.global_position = Vector3(0, 0, 0)
+	obj.global_position = Vector3.ZERO
 	obj.set_meta("obj_type", obj_type)
 	obj.set_meta("obj_id", obj_id)
 	objects[obj_id] = obj
 
-@rpc("authority", "call_local", "reliable")
+@rpc("any_peer", "call_local", "reliable")
 func despawn_player(peer_id: int) -> void:
 	if not players.has(peer_id):
 		return
 	players[peer_id].queue_free()
 	players.erase(peer_id)
 
-@rpc("authority", "call_local", "reliable")
+@rpc("any_peer", "call_local", "reliable")
 func despawn_obj(obj_id: int) -> void:
 	if not objects.has(obj_id):
 		return
-	objects[obj_id].process_mode = ProcessMode.PROCESS_MODE_DISABLED
+	#objects[obj_id].process_mode = ProcessMode.PROCESS_MODE_DISABLED
 	objects[obj_id].queue_free()
 	objects.erase(obj_id)
 
@@ -164,15 +169,17 @@ func server_sync_player(peer_id: int, state: Dictionary) -> void:
 func client_sync_obj(obj_id: int, state: Dictionary) -> void:
 	if not objects.has(obj_id):
 		return
-	objects[obj_id].global_position = state["p"]
-	objects[obj_id].quaternion = state["q"]
+	objects[obj_id].global_transform = state["t"]
 
-@rpc("any_peer", "call_local", "unreliable_ordered")
+@rpc("any_peer", "call_local", "reliable")
 func server_add_score(team: int) -> void:
-	points[team] += 1
+	if not points.has(team):
+		points[team] = 1
+	else:
+		points[team] += 1
 	rpc("client_set_score", team, points[team])
 
-@rpc("authority", "call_local", "unreliable_ordered")
+@rpc("authority", "call_local", "reliable")
 func client_set_score(team: int, score: int) -> void:
 	points[team] = score
-	set_score.emit(team, score)
+	set_score.emit(points)

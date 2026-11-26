@@ -2,6 +2,7 @@ extends Node3D
 
 signal capture_tag
 
+var peer_id: int = -1
 var is_local: bool = false
 var is_also_client: bool = true
 
@@ -15,6 +16,9 @@ var _geo_interval: float = 0.250
 var _spawn_timer: float = 0.0
 var _spawn_interval: float = 0.200
 
+var _height_timer: float = 0.0
+var _height_interval: float = 0.200
+
 var left_hand: XRController3D
 var right_hand: XRController3D
 
@@ -26,16 +30,22 @@ var _cam_feeds: Array[CameraFeed] = []
 
 var cam_texs: Array[CameraTexture] = []
 
+var detector: AprilTagDetector
+
+var _is_tag_capturing = false
+
 func _on_capture_tag() -> void:
+	if _is_tag_capturing:
+		return
+	_is_tag_capturing = true
+	
+	XRToolsUserSettings.player_height = 1.3
+	get_node("PlayerBody").player_calibrate_height = true
+	
 	_cam_feeds[0].feed_is_active = true
 	_cam_feeds[1].feed_is_active = true
 	
 	await _cam_feeds[1].frame_changed
-	
-	var detector := AprilTagDetector.new()
-	var family := AprilTagFamily.new()
-	family.set_type(AprilTagFamily.TAG_STANDARD_41H12)
-	detector.add_family(family)
 	
 	var detections := [
 		detector.detect(cam_texs[0].get_image()),
@@ -43,15 +53,16 @@ func _on_capture_tag() -> void:
 	]
 	
 	if (len(detections[0]) > 0) and (len(detections[1]) > 0):
-		#var avg_left := AprilTagUtils.get_avg_edge_len(detections[0][0].pixel_corners)
-		#var avg_right := AprilTagUtils.get_avg_edge_len(detections[1][0].pixel_corners)
+		var avg_left := AprilTagUtils.get_avg_edge_len(detections[0][0].pixel_corners)
+		var avg_right := AprilTagUtils.get_avg_edge_len(detections[1][0].pixel_corners)
 		
-		#print(str(avg_left) + " " + str(avg_right))
+		#get_node("Label3D").text = str(avg_left) + " " + str(avg_right)
+		#print(get_node("Label3D").text)
 		#var t := detections[0].get_pose_transform(TAG_SIZE, FX, FY, CX, CY)
 		var distance_left := AprilTagUtils.estimate_distance(detections[0][0].pixel_corners)
 		var distance_right := AprilTagUtils.estimate_distance(detections[1][0].pixel_corners)
 		
-		print(str(distance_left) + " " + str(distance_right))
+		#print(str(distance_left) + " " + str(distance_right))
 		var distance := (distance_left + distance_right) / 2.0
 		var node = get_node("/root/Main/School302/Tag" + str(detections[0][0].id))
 		if node != null:
@@ -76,6 +87,8 @@ func _on_capture_tag() -> void:
 			#get_node("/root/Main").add_child(anchor)
 	_cam_feeds[0].feed_is_active = false
 	_cam_feeds[1].feed_is_active = false
+	
+	_is_tag_capturing = false
 
 func _on_camera_feeds_updated() -> void:
 	if len(_cam_feeds) != 0:
@@ -96,34 +109,36 @@ func _on_camera_feeds_updated() -> void:
 		cam_texs[i].which_feed = CameraServer.FEED_RGBA_IMAGE
 	
 	capture_tag.connect(_on_capture_tag)
-	
+
+func _set_points(points: Dictionary):
+	get_node("XRCamera3D/Label3D").text = ""
+	for k in points.keys():
+		get_node("XRCamera3D/Label3D").text += "{0}: {1}\n".format([k, points[k]])
+
 func _ready() -> void:
-	#camera = get_node("NativeCamera")
-	#camera.frame_available.connect(_on_frame_available)
-	#camera.request_camera_permission()
-	
-	# cameras := camera.get_all_cameras()
-	
-	#var cam = cameras[1]
-	#request = FeedRequest.new().set_camera_id(cam.get_camera_id()).set_grayscale(true).set_rotation(0).set_frames_to_skip(5)
-	
 	CameraServer.camera_feeds_updated.connect(_on_camera_feeds_updated)
 	CameraServer.monitoring_feeds = true
 	
+	detector = AprilTagDetector.new()
+	var family := AprilTagFamily.new()
+	family.set_type(AprilTagFamily.TAG_STANDARD_41H12)
+	detector.add_family(family)
+	
 	_on_camera_feeds_updated()
 	
-	udp.set_dest_address("192.168.0.249", 9000)
+	#udp.set_dest_address("192.168.0.249", 9000)
 	_geo_id = randi_range(0, UINT16_MAX)
 	
 	left_hand = get_node("LeftHand")
 	right_hand = get_node("RightHand")
 	
-	if not is_local:
+	if is_local:
+		get_node("/root/Main").set_score.connect(_set_score)
+	else:
 		for c in get_children():
 			c.queue_free()
 		var mock_player = MOCK_PLAYER.instantiate()
 		add_child(mock_player)
-		
 
 func _on_load_failed(uuid: String, custom_data: Dictionary, location: int):
 	print(uuid, custom_data, location)
@@ -138,8 +153,10 @@ func _process(delta: float) -> void:
 		if left_hand.is_button_pressed("ax_button"):
 			get_node("/root/Main").rpc_id(1, "server_spawn_obj", Main.ObjType.BALL)
 		if left_hand.is_button_pressed("by_button"):
-			get_node("Label3D").text += "B/Y clicked. "
+			#get_node("Label3D").text += "B/Y clicked. "
 			capture_tag.emit()
+		if right_hand.is_button_pressed("ax_button"):
+			get_node("/root/Main").rpc_id(1, "server_spawn_obj", multiplayer.get_unique_id(), Main.ObjType.ROCKET, Transform3D(right_hand.global_transform))
 
 
 func _physics_process(delta: float) -> void:
@@ -152,34 +169,22 @@ func _physics_process(delta: float) -> void:
 		#left_hinge.global_position = lerp(left_hinge.global_position, left_palm.global_position + (left_palm.global_basis * Vector3(0.0 , -1.0, 1.0)), 1.0)
 	
 	_sync_timer += delta
-	_geo_timer += delta
+	_height_timer += delta
+	
+	#get_node("Label3D").text = "{0} {1}".format([get_node("PlayerBody").player_height_offset, get_node("XRCamera3D").transform.origin.y])
 	if _sync_timer >= _sync_interval:
 		_sync_timer = 0.0
 		var snapshot = {
-			"p": get_node("PlayerBody/Skeleton3D").global_position,
-			"q": get_node("PlayerBody").quaternion,
-			"lh_p": left_hand.global_position,
-			"lh_q": left_hand.quaternion,
-			"rh_p": right_hand.global_position,
-			"rh_q": right_hand.quaternion,
-			"c_p": get_node("XRCamera3D").global_position,
-			"c_q": get_node("XRCamera3D").quaternion
+			"p": get_node("PlayerBody").global_transform,
+			"lh": left_hand.global_transform,
+			"rh": right_hand.global_transform,
+			"c": get_node("XRCamera3D").global_transform
 		}
 		get_parent().rpc_id(1, "server_sync_player", multiplayer.get_unique_id(), snapshot)
 		
-	if _geo_timer >= _geo_interval:
-		_geo_timer = 0.0
-		
-		var geo_snapshot = {
-			"id": _geo_id,
-			"t": Time.get_ticks_msec(),
-			"a": Input.get_accelerometer(),
-			"g": Input.get_gyroscope(),
-			"m": Input.get_magnetometer(),
-			"rp": get_node("XRCamera3D").global_position,
-			"rq": get_node("XRCamera3D").quaternion
-		}
-		udp.put_packet(JSON.stringify(geo_snapshot).to_utf8_buffer())
+	if _height_timer >= _height_interval:
+		_height_timer = 0.0
+		#get_node("PlayerBody").player_calibrate_height = true
 
 @rpc("authority", "call_local", "unreliable_ordered")
 func client_sync_player(peer_id: int, state: Dictionary) -> void:
@@ -189,11 +194,7 @@ func client_sync_player(peer_id: int, state: Dictionary) -> void:
 	if not tmp_players.has(peer_id):
 		return
 	var player_mock = tmp_players[peer_id].get_node("PlayerMock")
-	player_mock.global_position = state["p"]
-	player_mock.quaternion = state["q"]
-	player_mock.get_node("MockLeftHand").global_position = state["lh_p"]
-	player_mock.get_node("MockLeftHand").quaternion = state["lh_q"]
-	player_mock.get_node("MockRightHand").global_position = state["rh_p"]
-	player_mock.get_node("MockRightHand").quaternion = state["rh_q"]
-	player_mock.get_node("CameraMock").global_position = state["c_p"]
-	player_mock.get_node("CameraMock").quaternion = state["c_q"]
+	player_mock.global_transform = state["p"]
+	player_mock.get_node("MockLeftHand").global_transform = state["lh"]
+	player_mock.get_node("MockRightHand").global_transform = state["rh"]
+	player_mock.get_node("CameraMock").global_transform = state["c"]

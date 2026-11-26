@@ -37,6 +37,7 @@ enabled=PackedStringArray("res://addons/godot-xr-tools/plugin.cfg")
 
 spawn_point=""
 Ball=""
+player_body=""
 
 [input_devices]
 
@@ -52,6 +53,7 @@ sensors/enable_magnetometer=true
 3d_physics/layer_4="Wall Walking"
 3d_physics/layer_5="Grappling Target"
 3d_physics/layer_6="Ball"
+3d_physics/layer_7="Rocket"
 3d_physics/layer_17="Held Objects"
 3d_physics/layer_18="Player Hands"
 3d_physics/layer_19="Grab Handles"

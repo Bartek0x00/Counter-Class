@@ -283,9 +283,7 @@ script = ExtResource("1_smehm")
 metadata/_edit_group_ = true
 
 [node name="PlayerBody" parent="." unique_id=810966615 instance=ExtResource("4_2hs0m")]
-player_height_max = 1.8
-eye_forward_offset = 0.219
-max_head_distance = 0.0
+player_calibrate_height = false
 head_behavior_mode = 2
 push_strength_factor = 1.5
 
@@ -705,11 +703,16 @@ settings/0/invert = 0
 settings/0/additive = false
 
 [node name="XRCamera3D" type="XRCamera3D" parent="." unique_id=409588794]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6935427, 0)
 environment = SubResource("Environment_slsi8")
 
 [node name="Marker3D" type="Marker3D" parent="XRCamera3D" unique_id=451027464]
 transform = Transform3D(-1, 0, 8.742278e-08, 0, 1, 0, -8.742278e-08, 0, -1, 0, -0.033602238, 0.104557514)
+
+[node name="Label3D" type="Label3D" parent="XRCamera3D" unique_id=587174564]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.52381635, 0.42034864, -1.7700326)
+text = "HI"
+autowrap_mode = 2
+width = 800.0
 
 [node name="LeftHand" type="XRController3D" parent="." unique_id=812487735]
 transform = Transform3D(1.0000001, 0, 0, 0, 1.0000001, 0, 0, 0, 0.9999999, 0, 0, 0)
@@ -750,13 +753,6 @@ grab_distance = 1.0
 ranged_enable = false
 
 [node name="MovementTurn" parent="RightHand" unique_id=267462272 instance=ExtResource("7_smehm")]
-
-[node name="Label3D" type="Label3D" parent="." unique_id=587174564]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.660994, -1.1377867)
-visible = false
-text = "HI"
-autowrap_mode = 2
-width = 800.0
 
 [node name="CameraPlane" type="MeshInstance3D" parent="." unique_id=2087273427]
 transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 1.3487809, -6.0026436)

@@ -68,7 +68,7 @@ shape = SubResource("BoxShape3D_bsk1r")
 mesh = SubResource("BoxMesh_bsk1r")
 
 [node name="Area_Host" type="Area3D" parent="." unique_id=1826293286]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 1, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 1.05, 0)
 collision_mask = 2752512
 metadata/_edit_group_ = true
 
@@ -84,7 +84,7 @@ text = "HOST"
 font_size = 64
 
 [node name="Area_Join" type="Area3D" parent="." unique_id=23428002]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 1, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 1.05, 0)
 collision_mask = 655360
 metadata/_edit_group_ = true
 
