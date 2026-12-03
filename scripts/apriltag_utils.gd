@@ -1,8 +1,8 @@
 extends RefCounted
 class_name AprilTagUtils
 
-const CALIB_DISTANCE: float = 146.00
-const CALIB_SIZE: float = 68.04
+const CALIB_DISTANCE: float = 110.00
+const CALIB_SIZE: float = 91.02
 
 const MAX_EDGE_RATIO: float = 1.2
 const MAX_EDGE_DIFF: float = 2.0

@@ -39,8 +39,8 @@ func _on_capture_tag() -> void:
 		return
 	_is_tag_capturing = true
 	
-	XRToolsUserSettings.player_height = 1.3
-	get_node("PlayerBody").player_calibrate_height = true
+	#XRToolsUserSettings.player_height = 1.3
+	#get_node("PlayerBody").player_calibrate_height = true
 	
 	_cam_feeds[0].feed_is_active = true
 	_cam_feeds[1].feed_is_active = true
@@ -53,38 +53,63 @@ func _on_capture_tag() -> void:
 	]
 	
 	if (len(detections[0]) > 0) and (len(detections[1]) > 0):
-		var avg_left := AprilTagUtils.get_avg_edge_len(detections[0][0].pixel_corners)
-		var avg_right := AprilTagUtils.get_avg_edge_len(detections[1][0].pixel_corners)
-		
+		#var avg_left := AprilTagUtils.get_avg_edge_len(detections[0][0].pixel_corners)
+		#var avg_right := AprilTagUtils.get_avg_edge_len(detections[1][0].pixel_corners)
+		#print("px size:" + str(avg_left))
 		#get_node("Label3D").text = str(avg_left) + " " + str(avg_right)
 		#print(get_node("Label3D").text)
 		#var t := detections[0].get_pose_transform(TAG_SIZE, FX, FY, CX, CY)
-		var distance_left := AprilTagUtils.estimate_distance(detections[0][0].pixel_corners)
-		var distance_right := AprilTagUtils.estimate_distance(detections[1][0].pixel_corners)
+		var distance_left := AprilTagUtils.estimate_distance(detections[0][0].pixel_corners) / 100
+		#var distance_right := AprilTagUtils.estimate_distance(detections[1][0].pixel_corners)
 		
 		#print(str(distance_left) + " " + str(distance_right))
-		var distance := (distance_left + distance_right) / 2.0
+		#var distance := (distance_left + distance_right) / 2.0
 		var node = get_node("/root/Main/School302/Tag" + str(detections[0][0].id))
-		if node != null:
+		if node != null or node == null:
 			var body = get_node("PlayerBody")
-			var new_pos: Vector3 = node.global_position + (node.global_transform.basis.z.normalized() * (distance / 100))
+			#var new_pos: Vector3 = node.global_position + (node.global_transform.basis.z.normalized() * (distance / 100))
 			#global_position.x = new_pos.x
 			#global_position.z = new_pos.z
-			new_pos.y = body.global_position.y
-			body.teleport(Transform3D(body.basis, new_pos))
+			#new_pos.y = body.global_position.y
+			#body.teleport(Transform3D(body.basis, new_pos))
 			#var trigger = preload("res://scenes/trigger_2.tscn").instantiate()
 			#trigger.global_position = node.global_position + (node.global_transform.basis.z.normalized() * (distance / 100))
-			var target_direction = -node.global_transform.basis.z
-			var target_angle = atan2(-target_direction.x, -target_direction.z)
+			#var target_direction = -node.global_transform.basis.z
+			#var target_angle = atan2(-target_direction.x, -target_direction.z)
 			#trigger.rotation.y = -target_angle
 			#get_node("/root/Main").add_child(trigger)
-			var body_direction = -body.global_transform.basis.z
-			var body_angle = atan2(-body_direction.x, -body_direction.z)
-			body.rotate_player(-wrapf(target_angle - body_angle, -PI, PI))
+			#var body_direction = -body.global_transform.basis.z
+			#var body_angle = atan2(-body_direction.x, -body_direction.z)
+			#body.rotate_player(-wrapf(target_angle - body_angle, -PI, PI))
 			
 			#var anchor := preload("res://scenes/anchor.tscn").instantiate()
 			#anchor.global_position = node.global_position + (Vector3.LEFT * (distance  / 100))
 			#get_node("/root/Main").add_child(anchor)
+			
+			var left_t = detections[0][0].get_pose_transform(0.205, 858.733, 858.733, 638.506, 640.304)
+			#var right_t = detections[1][0].get_pose_transform(0.205, 854.971, 854.971, 636.924, 639.523)
+			#var d := Draw.new()
+			#get_node("/root/Main").add_child(d)
+			#d.draw_vector3(left_t.origin, Color.AQUA)
+			body.teleport(Transform3D(body.global_transform.basis, Vector3(left_t.origin.x, body.global_transform.origin.y, left_t.origin.z).rotated(Vector3.UP, deg_to_rad(90.0))))
+			var c_gp = get_node("XRCamera3D").global_position
+			var c_b_z = get_node("XRCamera3D").global_transform.basis.z
+			var to_origin := Vector3(-c_gp.x, 0.0, -c_gp.z).normalized()
+			var forward := Vector3(-c_b_z.x, 0, -c_b_z.z).normalized()
+			body.rotate_player(forward.signed_angle_to(to_origin, Vector3.UP))
+			
+			left_t.origin *= (distance_left / left_t.origin.length())
+			
+			XRToolsUserSettings.player_height = (left_t.origin.y + 0.1)
+			print(XRToolsUserSettings.player_height)
+			print(sqrt(pow(distance_left, 2.0) - pow(left_t.origin.y, 2.0)))
+			print(distance_left)
+			get_node("PlayerBody").player_calibrate_height = true
+			#var new_o: Vector3 = left_t.origin.normalized()
+			#new_o.y = 1 - new_o.y
+			#new_o *= (left_t.origin.x / new_o.x)
+			#get_node("/root/Main/Spawn/Stozek").look_at(get_node("/root/Main/Spawn/Stozek").global_position + new_o.rotated(Vector3.UP, deg_to_rad(-90.0)))
+			#get_node("/root/Main/Spawn/Stozek").scale.y = left_t.origin.length()
 	_cam_feeds[0].feed_is_active = false
 	_cam_feeds[1].feed_is_active = false
 	
@@ -133,7 +158,8 @@ func _ready() -> void:
 	right_hand = get_node("RightHand")
 	
 	if is_local:
-		get_node("/root/Main").set_score.connect(_set_score)
+		pass
+		#get_node("/root/Main").set_score.connect(_set_score)
 	else:
 		for c in get_children():
 			c.queue_free()
